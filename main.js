@@ -1,6 +1,6 @@
-import {enableEmailCopy} from './email-copy.js?v=101';
-import {exhibitHTML,quickHTML} from './exhibition.js?v=101';
-import {mountPlayground} from './playground.js?v=101';
+import {enableEmailCopy} from './email-copy.js?v=102';
+import {exhibitHTML,quickHTML} from './exhibition.js?v=102';
+import {mountPlayground} from './playground.js?v=102';
 import {buildLandscape, decorateBuildings} from "./landscape.js";
 import {zones} from './data.js';
 const $=id=>document.getElementById(id), visited=new Set(), keys=new Set();const aboutBubble=$('about-bubble');let started=false,near=null,reset=()=>{},goTo=()=>{};let zoneLatch=null;let currentShownZone=null;
@@ -9,7 +9,7 @@ function refresh(){ $('progress').textContent=`${visited.size} / ${zones.length}
 let toastTimer;function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
 let demoCleanups=[],demoCleanup=()=>{demoCleanups.forEach(fn=>fn());demoCleanups=[]},demoGeneration=0;const panel=$('panel');function show(z){demoCleanup();const generation=++demoGeneration;keys.clear();if(z){const fresh=!visited.has(z.id);visited.add(z.id);try{localStorage.setItem('nrw-visits',JSON.stringify([...visited]))}catch{};refresh();if(fresh)toast(visited.size===zones.length?'All destinations discovered!':`Discovery unlocked: ${z.name}`); $('content').innerHTML=exhibitHTML(z)}else{$('content').innerHTML=quickHTML()}if(!panel.open)panel.showModal();if([1,4,7].includes(z?.id)){mountPlayground($('content').querySelector('[data-project]'),z.id).then(fn=>{if(generation!==demoGeneration||!panel.open)fn();else demoCleanups.push(fn)})}}
 function begin(){started=true;$('intro').hidden=true} $('start').onclick=begin; for(const id of ['quick','skip','fallback'])$(id).onclick=()=>{begin();show()};$('close').onclick=()=>panel.close();$('home').onclick=()=>{begin();reset();zoneLatch=null;currentShownZone=null};panel.addEventListener('close',()=>{keys.clear();demoGeneration++;demoCleanup()});enableEmailCopy();
-for(const z of zones){const b=document.createElement('button');b.className='pin';b.dataset.id=z.id;b.style.cssText=`left:${50+z.x*2}%;top:${50+z.z*2}%;background:#${z.color.toString(16).padStart(6,'0')}`;b.textContent=z.id;b.title=z.name;b.onclick=()=>{begin();goTo(z);show(z)};$('maparea').append(b)}
+for(const z of zones){const b=document.createElement('button');b.className='pin';b.dataset.id=z.id;b.style.cssText=`left:${50+z.x*2}%;top:${50+z.z*2}%;background:#${z.color.toString(16).padStart(6,'0')}`;b.textContent=z.id;b.title=z.name;b.onclick=()=>{begin();goTo(z);zoneLatch=z.id;currentShownZone=z.id;show(z)};$('maparea').append(b)}
 refresh();const movement=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!started||panel.open)return;if(movement.includes(k)){e.preventDefault();keys.add(k)}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key)});
 try{const T=await import('three');const {RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js');init(T,RoundedBoxGeometry)}catch(e){console.error(e);$('error').hidden=false;$('intro').hidden=true}
 function init(T,RoundedBoxGeometry){
