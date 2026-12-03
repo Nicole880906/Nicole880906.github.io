@@ -1,0 +1,34 @@
+import {icp} from './robotics/registration.mjs';
+const colors={truth:'#40545c',odom:'#dc8b38',icp:'#3289bb',graph:'#21896d'};
+const points=p=>p.map(a=>a.map(x=>x.toFixed(2)).join(',')).join(' ');
+const line=(p,c,extra='')=>`<polyline points="${points(p)}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const label=(x,y,t,c='#40545c',size=13)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${c}" font-family="system-ui,sans-serif">${t}</text>`;
+const frame=(title,body,description)=>`<section class="slam-animation"><h4>${title}</h4><div class="slam-visual"><svg viewBox="0 0 640 350" role="img" aria-label="${description}" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="350" rx="12" fill="#edf3f0"/>${body}</svg></div><p class="slam-caption">${description}</p></section>`;
+const grid=(x=32,y=26,w=576,h=280)=>Array.from({length:Math.floor(w/24)+1},(_,i)=>`<path d="M${x+i*24} ${y}v${h}" stroke="#dce7e2"/>`).join('')+Array.from({length:Math.floor(h/24)+1},(_,i)=>`<path d="M${x} ${y+i*24}h${w}" stroke="#dce7e2"/>`).join('');
+const fade=(start,end)=>`<animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;${start};${end};0.96;1"/>`;
+function trajectory(){
+ const n=121,gt=Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/(n-1);return [320+152*Math.sin(a)+17*Math.sin(2*a),163-105*Math.cos(a)+10*Math.sin(3*a)]});
+ const drift=gt.map(([x,y],i)=>{const t=i/(n-1);return [x+77*t+12*Math.sin(t*5),y+56*t-9*Math.sin(t*4)]});
+ const blend=(s)=>gt.map(([x,y],i)=>[x+(drift[i][0]-x)*s,y+(drift[i][1]-y)*s]);const scan=blend(.46), graph=blend(.07);
+ const stages=[[drift,colors.odom,0,.09],[scan,colors.icp,.27,.39],[graph,colors.graph,.59,.72]];
+ const tracks=stages.map(([p,c,a,b])=>`<g opacity="${a===0?1:0}">${line(p,c)}<circle cx="${p.at(-1)[0]}" cy="${p.at(-1)[1]}" r="5" fill="${c}"/>${fade(a,b)}</g>`).join('');
+ const moving=`<polyline points="${points(drift)}" fill="none" stroke="#ffffff" stroke-width="1.1" opacity=".75"><animate attributeName="points" dur="12s" repeatCount="indefinite" values="${[drift,drift,scan,scan,graph,graph,drift].map(points).join(';')}" keyTimes="0;.27;.39;.59;.72;.96;1"/></polyline>`;
+ const loop=`<g opacity="0"><path d="M${scan.at(-1).join(' ')} L${gt[0].join(' ')}" stroke="#21896d" stroke-width="2" stroke-dasharray="5 4"/>${label(347,43,'Loop closure','#21896d',12)}${fade(.47,.55)}</g>`;
+ return frame('Trajectory refinement animation',grid()+line(gt,colors.truth,'stroke-dasharray="5 4"')+tracks+moving+loop+`<circle cx="${gt[0][0]}" cy="${gt[0][1]}" r="5" fill="#40545c"/>`+[[colors.truth,'Ground truth'],[colors.odom,'Odometry'],[colors.icp,'ICP'],[colors.graph,'GTSAM']].map(([c,t],i)=>`<path d="M${42+i*149} 326h18" stroke="${c}" stroke-width="3"/>${label(65+i*149,330,t,c,12)}`).join(''),'Illustrative trajectories: encoder–IMU drift is reduced by local scan matching, then globally corrected by loop closure. Synthetic reference, not measured ground truth.');
+}
+function registration(){
+ const target=[...Array.from({length:19},(_,i)=>[i*9,0]),...Array.from({length:14},(_,i)=>[162,i*9]),...Array.from({length:10},(_,i)=>[162-i*9,117]),...Array.from({length:8},(_,i)=>[81,117-i*9]),...Array.from({length:7},(_,i)=>[81-i*9,54])];
+ const a=.17,source=target.map(([x,y])=>[Math.cos(a)*x-Math.sin(a)*y+18,Math.sin(a)*x+Math.cos(a)*y-11]);const frames=Array.from({length:13},(_,i)=>i===0?source:icp(source,target,undefined,i).points);const project=([x,y])=>[174+x*1.8,60+y*1.8];
+ const base=target.map(p=>{const [x,y]=project(p);return `<circle cx="${x}" cy="${y}" r="3" fill="#21896d"/>`}).join('');
+ const anim=source.map((p,i)=>{const path=frames.map(f=>project(f[i]));return `<circle cx="${path[0][0]}" cy="${path[0][1]}" r="3.3" fill="#dc8b38" opacity=".85"><animate attributeName="cx" values="${path.map(p=>p[0]).join(';')};${path.at(-1)[0]}" dur="8s" repeatCount="indefinite"/><animate attributeName="cy" values="${path.map(p=>p[1]).join(';')};${path.at(-1)[1]}" dur="8s" repeatCount="indefinite"/></circle>`}).join('');
+ const matches=source.filter((_,i)=>i%4===0).map(p=>{const q=target.reduce((b,v)=>Math.hypot(v[0]-p[0],v[1]-p[1])<Math.hypot(b[0]-p[0],b[1]-p[1])?v:b,target[0]);return `<line x1="${project(p)[0]}" y1="${project(p)[1]}" x2="${project(q)[0]}" y2="${project(q)[1]}" stroke="#879c9d" stroke-dasharray="3 3"><animate attributeName="opacity" values=".7;0;0" keyTimes="0;.2;1" dur="8s" repeatCount="indefinite"/></line>`}).join('');
+ return frame('ICP scan registration animation',grid()+matches+base+anim+label(43,32,'Nearest neighbors → rigid alignment → repeat')+`<circle cx="190" cy="326" r="5" fill="#21896d"/>${label(202,330,'Reference scan')}<circle cx="370" cy="326" r="5" fill="#dc8b38"/>${label(382,330,'Moving scan')}`,'Synthetic scan pair aligned automatically using the existing ICP implementation.');
+}
+function visualInertial(){
+ const landmarks=[[96,82],[177,44],[285,65],[399,46],[524,95],[548,205],[428,274],[299,265],[161,274],[65,204]];
+ const gt=[[95,225],[160,200],[225,176],[290,152],[355,132],[420,125],[485,145]],pred=gt.map(([x,y],i)=>[x+3*i,y-5*i]);const corrected=gt.map(([x,y],i)=>[x+i*.6,y-i*.8]);
+ const rays=landmarks.map(([x,y])=>`<path d="M360 128 L${x} ${y}" stroke="#3289bb" stroke-width="1" stroke-dasharray="4 4" opacity=".24"/>`).join('');
+ const stage=`<g opacity="0">${rays}<ellipse cx="360" cy="128" rx="13" ry="8" fill="#21896d" fill-opacity=".18" stroke="#21896d"/>${line(corrected,colors.graph)}<animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;.44;.55;.96;1"/></g>`;
+ return frame('Visual-inertial EKF animation',grid()+landmarks.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.5" fill="#6888ad"/>`).join('')+line(gt,colors.truth,'stroke-dasharray="5 4"')+line(pred,colors.odom)+`<ellipse cx="370" cy="107" rx="33" ry="20" fill="#dc8b38" fill-opacity=".15" stroke="#dc8b38" stroke-dasharray="4 3"><animate attributeName="rx" values="9;33;33;9;9" keyTimes="0;.34;.47;.65;1" dur="10s" repeatCount="indefinite"/><animate attributeName="ry" values="6;20;20;6;6" keyTimes="0;.34;.47;.65;1" dur="10s" repeatCount="indefinite"/></ellipse>`+stage+`<circle r="6" fill="#21896d"><animateMotion path="M95 225 L160 200 L225 176 L290 152 L370 107 L360 128 L420 125 L485 145" dur="10s" repeatCount="indefinite"/></circle>`+label(40,22,'IMU prediction → stereo landmark observation → EKF correction')+[[colors.truth,'Reference'],[colors.odom,'IMU prediction'],[colors.graph,'EKF update'],['#6888ad','Landmarks']].map(([c,t],i)=>`<circle cx="${42+i*149}" cy="326" r="4" fill="${c}"/>${label(53+i*149,330,t,c,12)}`).join(''),'Schematic top-down view of pose prediction, stereo landmark observations, uncertainty growth and EKF correction; not a full SE(3) filter run.');
+}
+export function slamAnimation(kind){return kind==='lidar'?trajectory()+registration():visualInertial()}

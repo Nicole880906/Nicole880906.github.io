@@ -1,0 +1,9 @@
+export const zones=[
+{id:1,name:'Quadruped Factory',project:'Quadruped Locomotion',x:0,z:-18,color:0xd98951,tags:['MPC','WBC','ROS 2','Gazebo'],description:'Quadruped locomotion and real-time control development at PEGATRON, including model predictive control, whole-body control and simulation-to-hardware integration.'},
+{id:2,name:'Surgical Lab',project:'Surgical Robotics',x:14,z:-11,color:0x58a8b5,tags:['dVRK','Isaac Sim','VR','Robot Learning'],description:'Object-centric contact-flow research for surgical robotics, alongside a VR demonstration collection pipeline connecting simulated surgical environments and physical dVRK hardware.'},
+{id:3,name:'SLAM',project:'Sensor Fusion',x:18,z:4,color:0x79a46c,tags:['LiDAR','EKF','Stereo','GTSAM'],description:'Multi-sensor localization and mapping using LiDAR registration, visual-inertial estimation and pose graph optimization.'},
+{id:4,name:'Path Planning',project:'3D Motion Planning',x:8,z:16,color:0xe2b456,tags:['Weighted A*','3D Planning','Optimization'],description:'Efficient 3D motion planning with weighted search and replanning in obstacle-filled environments.'},
+{id:5,name:'AI Projects',project:'Robot Learning & Generative Planning',x:-8,z:16,color:0x9a89c5,tags:['MuJoCo','RL','Locomotion'],description:'Classical and learned hand locomotion, and conditional diffusion for global trajectory generation.'},
+{id:6,name:'Hardware Workshop',project:'Edge AI & Embedded Systems',x:-18,z:4,color:0x708fac,tags:['C++','Vitis HLS','FPGA','Firmware'],description:'FPGA accelerator design, embedded AI and fault-aware safety systems.'},
+{id:7,name:'Control Center',project:'Safe Trajectory Tracking',x:-14,z:-11,color:0xd18f91,tags:['MPC','PI','youBot','Tracking'],description:'Control-focused work on mobile-manipulator pick-and-place and trajectory tracking, spanning feedforward-plus-PI control, policy-based methods and optimization-aware ideas.'}
+];

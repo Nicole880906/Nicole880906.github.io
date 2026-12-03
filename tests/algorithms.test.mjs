@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {plan3D,search3D,blockCollision} from '../robotics/planning.mjs';
+import {icp,kabsch2D} from '../robotics/registration.mjs';
+import {pControl,reference,carNextState} from '../robotics/control.mjs';
+import {stateToTwe,nextState,jointPositions} from '../robotics/youbot.mjs';
+import {resamplePath} from '../robotics/path.mjs';
+const f=JSON.parse(readFileSync(new URL('./fixtures.json',import.meta.url)));
+const close=(a,b,tol=1e-9)=>{if(Array.isArray(a)){assert.equal(a.length,b.length);a.forEach((v,i)=>close(v,b[i],tol));}else assert.ok(Math.abs(a-b)<tol,`${a} ≠ ${b}`);};
+test('original Python reference trajectories, controls and noiseless dynamics',()=>{for(const c of f.controls){close(reference(c.k,c.name),c.ref,1e-7);close(pControl(c.state,c.ref),c.control);close(carNextState(c.state,c.control),c.next)}});
+test('proper 2D Kabsch equals original SVD implementation',()=>close(kabsch2D(f.kabsch.source,f.kabsch.target),f.kabsch.T));
+test('ICP transform and convergence error match original scipy implementation',()=>{const r=icp(f.icp.source,f.icp.target);close(r.T,f.icp.T);close(r.error,f.icp.error);assert.ok(r.residual<r.history[0]);assert.ok(r.history.every((v,i,a)=>!i||v<=a[i-1]+1e-10));});
+test('youBot FK equals independent scipy matrix exponentials',()=>{for(const c of f.fk){close(stateToTwe(c.state),c.T);close(jointPositions(c.state).at(-1),c.T.slice(0,3).map(r=>r[3]));}});
+test('four-wheel odometry: forward, lateral, turn and zero',()=>{const s=Array(12).fill(0),control=u=>[...u,0,0,0,0,0];close(nextState(s,control([1,1,1,1]),1).slice(0,3),[0,.0475,0]);close(nextState(s,control([-1,1,-1,1]),1).slice(0,3),[0,0,.0475]);close(nextState(s,control([-1,1,1,-1]),1).slice(0,3),[.0475/.385,0,0]);close(nextState(s,Array(9).fill(0),1),s);});
+test('Weighted A* matches original Python optimal costs and blocked cases',()=>{for(const c of f.planning){const r=search3D(c.start,c.goal,c.boundary,c.blocks);if(c.cost===null)assert.equal(r.path.length,0);else {close(r.cost,c.cost);for(let i=1;i<r.path.length;i++)assert.ok(!c.blocks.some(b=>blockCollision(r.path[i-1],r.path[i],b)));}}});
+test('voxel adapter: 26 neighbors, exact goal, physical cost, no corner cutting',()=>{const r=plan3D(new Set(),1,[0,0,0],[2,2,2],[3,3,3]);assert.equal(r.path.length,3);close(r.cost,Math.sqrt(3));assert.equal(r.path.at(-1),'2,2,2');assert.equal(plan3D(new Set(['0,0,0'])).path.length,0);assert.equal(plan3D(new Set(['8,4,8'])).path.length,0);assert.ok(blockCollision([0,0,0],[1,1,1],[.4,.4,.4,.6,.6,.6]));assert.ok(!blockCollision([0,0,0],[0,1,1],[.4,.4,.4,.6,.6,.6]));});
+test('arc-length resampling preserves endpoints, spacing and degenerate paths',()=>{close(resamplePath([[0,0],[1,0],[1,3]],5),[[0,0],[1,0],[1,1],[1,2],[1,3]]);close(resamplePath([[1,2]],3),[[1,2],[1,2],[1,2]]);close(resamplePath([[0,0],[0,0],[2,0]],3),[[0,0],[1,0],[2,0]]);assert.throws(()=>resamplePath([],64));});
